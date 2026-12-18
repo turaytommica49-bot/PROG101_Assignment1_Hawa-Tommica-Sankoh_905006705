@@ -1,0 +1,142 @@
+CLINICSTOCK SL - PSEUDOCODE
+PROG101 Assignment 1 | [YOUR NAME] | [YOUR STUDENT ID]
+
+=== MAIN MODULE ===
+CONSTANT REORDER_LEVEL = 20
+CONSTANT CRITICAL_LEVEL = 10
+CONSTANT EXPIRY_WARNING_DAYS = 90
+CONSTANT MAX_MEDICINES = 50
+
+DECLARE medName[MAX_MEDICINES] AS String
+DECLARE medQty[MAX_MEDICINES] AS Integer
+DECLARE medExpiryDays[MAX_MEDICINES] AS Integer
+DECLARE medCount AS Integer
+DECLARE choice AS Integer
+DECLARE running AS Boolean
+
+MODULE Main
+  SET medCount = 0
+  SET running = TRUE
+  CALL LoadInitialStock()
+  WHILE running = TRUE DO
+    CALL DisplayMenu()
+    INPUT choice
+    IF choice = 1 THEN
+      CALL ReceiveStock()
+    ELSE IF choice = 2 THEN
+      CALL DispenseMedicine()
+    ELSE IF choice = 3 THEN
+      CALL CheckStockStatus()
+    ELSE IF choice = 4 THEN
+      CALL GenerateAlertReport()
+    ELSE IF choice = 5 THEN
+      SET running = FALSE
+    ELSE
+      OUTPUT "Invalid choice. Enter 1 to 5."
+    END IF
+  END WHILE
+  OUTPUT "Thank you. System closed."
+END MODULE
+
+=== FUNCTIONS ===
+FUNCTION IsValidQuantity(qty) RETURNS Boolean
+  IF qty > 0 THEN
+    RETURN TRUE
+  ELSE
+    RETURN FALSE
+  END IF
+END FUNCTION
+
+FUNCTION FindMedicine(name) RETURNS Integer
+  FOR i = 0 TO medCount - 1 DO
+    IF medName[i] = name THEN
+      RETURN i
+    END IF
+  END FOR
+  RETURN -1
+END FUNCTION
+
+FUNCTION ClassifyStock(qty, expiryDays) RETURNS String
+  IF expiryDays <= 0 THEN
+    RETURN "EXPIRED"
+  ELSE IF qty <= CRITICAL_LEVEL THEN
+    RETURN "CRITICAL"
+  ELSE IF qty <= REORDER_LEVEL THEN
+    RETURN "LOW"
+  ELSE IF expiryDays <= EXPIRY_WARNING_DAYS THEN
+    RETURN "EXPIRING SOON"
+  ELSE
+    RETURN "OK"
+  END IF
+END FUNCTION
+
+=== MODULES ===
+MODULE ReceiveStock
+  INPUT name
+  INPUT qty
+  INPUT expiryDays
+  IF IsValidQuantity(qty) = FALSE THEN
+    OUTPUT "Error: quantity must be greater than 0."
+  ELSE
+    SET index = FindMedicine(name)
+    IF index = -1 THEN
+      SET medName[medCount] = name
+      SET medQty[medCount] = qty
+      SET medExpiryDays[medCount] = expiryDays
+      SET medCount = medCount + 1
+    ELSE
+      SET medQty[index] = medQty[index] + qty
+      SET medExpiryDays[index] = expiryDays
+    END IF
+    OUTPUT "Stock recorded successfully."
+  END IF
+END MODULE
+
+MODULE DispenseMedicine
+  INPUT name
+  INPUT qty
+  SET index = FindMedicine(name)
+  IF index = -1 THEN
+    OUTPUT "Medicine not found."
+  ELSE IF IsValidQuantity(qty) = FALSE THEN
+    OUTPUT "Error: invalid quantity."
+  ELSE IF medExpiryDays[index] <= 0 THEN
+    OUTPUT "Blocked: medicine is expired."
+  ELSE IF qty > medQty[index] THEN
+    OUTPUT "Insufficient stock. Available: ", medQty[index]
+  ELSE
+    SET medQty[index] = medQty[index] - qty
+    OUTPUT "Dispensed ", qty, " of ", name
+    SET status = ClassifyStock(medQty[index], medExpiryDays[index])
+    IF status = "CRITICAL" OR status = "LOW" THEN
+      OUTPUT "ALERT: ", name, " is ", status
+    END IF
+  END IF
+END MODULE
+
+MODULE CheckStockStatus
+  INPUT name
+  SET index = FindMedicine(name)
+  IF index = -1 THEN
+    OUTPUT "Medicine not found."
+  ELSE
+    SET status = ClassifyStock(medQty[index], medExpiryDays[index])
+    OUTPUT name, medQty[index], medExpiryDays[index], status
+  END IF
+END MODULE
+
+MODULE GenerateAlertReport
+  SET alertCount = 0
+  FOR i = 0 TO medCount - 1 DO
+    SET status = ClassifyStock(medQty[i], medExpiryDays[i])
+    IF status <> "OK" THEN
+      OUTPUT medName[i], medQty[i], status
+      SET alertCount = alertCount + 1
+    END IF
+  END FOR
+  IF alertCount = 0 THEN
+    OUTPUT "All medicines are in good condition."
+  ELSE
+    OUTPUT "Total items needing attention: ", alertCount
+  END IF
+END MODULE
